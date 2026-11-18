@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Puzzle Without Words</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="toolbar">
+    <div class="controls">
+      <label>
+        Dots (1 to N):
+        <input id="dot-count" type="number" min="1" max="10" value="4" />
+      </label>
+      <label><input id="toggle-no-loops" type="checkbox" /> No Loops</label>
+      <label><input id="toggle-connected" type="checkbox" /> Connected Only</label>
+      <label><input id="toggle-wordless" type="checkbox" /> Wordless Mode</label>
+    </div>
+
+    <div class="actions">
+      <button id="btn-impossible">Impossible!</button>
+      <button id="btn-clear">Clear Lines</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="status-banner" class="status">Connect dots so each number matches its line endpoints.</div>
+
+    <svg id="board" viewBox="0 0 800 500">
+      <g id="edges-layer"></g>
+      <g id="preview-layer"></g>
+      <g id="nodes-layer"></g>
+    </svg>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
