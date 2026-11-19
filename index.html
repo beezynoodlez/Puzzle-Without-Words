@@ -6,33 +6,80 @@
   <title>A Puzzle Without Words</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="wordless">
   <header class="toolbar">
-    <div class="controls">
-      <label>
-        Dots (1 to N):
-        <input id="dot-count" type="number" min="1" max="10" value="4" />
-      </label>
-      <label><input id="toggle-no-loops" type="checkbox" /> No Loops</label>
-      <label><input id="toggle-connected" type="checkbox" /> Connected Only</label>
-      <label><input id="toggle-wordless" type="checkbox" /> Wordless Mode</label>
+    <div class="toolbar-row">
+      <div class="controls">
+        <label>
+          Classic (1 to N):
+          <input id="dot-count" type="number" min="1" max="10" value="4" />
+        </label>
+
+        <label class="custom-group">
+          Custom Dots:
+          <input id="custom-dots" type="text" placeholder="e.g. 3, 1, 1, 1" />
+          <button id="btn-apply-custom" type="button">Set</button>
+        </label>
+
+        <label>
+          Presets:
+          <select id="preset-select">
+            <option value="">-- Classroom Examples --</option>
+            <option value="classic4">Sample Round (1, 2, 3, 4)</option>
+            <option value="odd2">Odd Sum Impossible (1, 2)</option>
+            <option value="disjoint4">Disjoint Trap (1, 1, 1, 1)</option>
+            <option value="star4">Connected Star (3, 1, 1, 1)</option>
+            <option value="noloop3">No-Loops Trap (4, 1, 1)</option>
+          </select>
+        </label>
+      </div>
     </div>
 
-    <div class="actions">
-      <button id="btn-impossible">Impossible!</button>
-      <button id="btn-clear">Clear Lines</button>
+    <div class="toolbar-row">
+      <div class="controls">
+        <span class="group-label">Rule Variations:</span>
+        <label><input id="toggle-no-loops" type="checkbox" /> No Loops</label>
+        <label><input id="toggle-connected" type="checkbox" /> Connected Only</label>
+      </div>
+
+      <div class="actions">
+        <button id="btn-impossible" type="button">Impossible!</button>
+        <button id="btn-clear" type="button">Clear Lines</button>
+      </div>
     </div>
   </header>
 
   <main class="stage">
-    <div id="status-banner" class="status">Connect dots so each number matches its line endpoints.</div>
+    <div id="status-banner" class="status"></div>
 
     <svg id="board" viewBox="0 0 800 500">
       <g id="edges-layer"></g>
       <g id="preview-layer"></g>
       <g id="nodes-layer"></g>
     </svg>
+
+    <div class="board-footer">
+      <button id="btn-instructions" type="button">Instructions: OFF</button>
+    </div>
   </main>
+
+  <!-- Instructions Pop-up -->
+  <div id="instructions-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>Are you sure?</h2>
+      <p>
+        This puzzle is designed to be explored without words! Try dragging between
+        dots and watching how the colors react to figure things out on your own first.
+      </p>
+      <p>
+        You can do it!
+      </p>
+      <div class="modal-actions">
+        <button id="btn-modal-cancel" type="button">Keep Trying</button>
+        <button id="btn-modal-confirm" type="button" class="btn-secondary">Show Instructions</button>
+      </div>
+    </div>
+  </div>
 
   <script src="script.js"></script>
 </body>
