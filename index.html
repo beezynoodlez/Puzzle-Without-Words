@@ -6,7 +6,7 @@
   <title>A Puzzle Without Words</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="wordless">
+<body>
   <header class="toolbar">
     <div class="toolbar-row">
       <div class="controls">
@@ -50,25 +50,37 @@
   </header>
 
   <main class="stage">
-    <div id="status-banner" class="status"></div>
+    <!-- always visible feedback banner for win impossible and errors -->
+    <div id="status-banner" class="status hidden"></div>
 
     <svg id="board" viewBox="0 0 800 500">
       <g id="edges-layer"></g>
-      <g id="preview-layer"></g>
       <g id="nodes-layer"></g>
     </svg>
 
     <div class="board-footer">
-      <button id="btn-instructions" type="button">Instructions: OFF</button>
+      <button id="btn-instructions" type="button">Need Help?</button>
+      <button id="btn-new-puzzle" type="button">New Puzzle</button>
     </div>
+
+    <!-- separate toggleable instructions box below footer -->
+    <section id="instructions-box" class="instructions-box hidden">
+      <h3>How to Play</h3>
+      <ul>
+        <li><strong>Connect dots:</strong> Tap a dot to select it, then tap another dot to draw a line.</li>
+        <li><strong>Add a loop:</strong> Tap the same selected dot again (counts as 2 endpoints).</li>
+        <li><strong>Erase a line:</strong> Tap any line or loop to remove it.</li>
+        <li><strong>Goal:</strong> Match each dot's number to its touching line endpoints—or click <strong>Impossible!</strong> if no solution exists.</li>
+      </ul>
+    </section>
   </main>
 
-  <!-- Instructions Pop-up -->
+  <!-- instructions confirmation pop up -->
   <div id="instructions-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <h2>Are you sure?</h2>
       <p>
-        This puzzle is designed to be explored without words! Try dragging between
+        This puzzle is designed to be explored without words! Try tapping two
         dots and watching how the colors react to figure things out on your own first.
       </p>
       <p>

@@ -2,8 +2,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const NODE_RADIUS = 26;
 
 const state = {
-  nodes: [], // { id, target, x, y }
-  edges: [], // { id, from, to }
+  nodes: [], // id target x y
+  edges: [], // id from to
 };
 
 // classroom presets
@@ -19,7 +19,6 @@ const PRESETS = {
 const board = document.getElementById("board");
 const nodesLayer = document.getElementById("nodes-layer");
 const edgesLayer = document.getElementById("edges-layer");
-const previewLayer = document.getElementById("preview-layer");
 const dotCountInput = document.getElementById("dot-count");
 const customDotsInput = document.getElementById("custom-dots");
 const applyCustomBtn = document.getElementById("btn-apply-custom");
@@ -30,17 +29,19 @@ const impossibleBtn = document.getElementById("btn-impossible");
 const clearBtn = document.getElementById("btn-clear");
 const statusBanner = document.getElementById("status-banner");
 
+const instructionsBox = document.getElementById("instructions-box");
 const instructionsBtn = document.getElementById("btn-instructions");
+const newPuzzleBtn = document.getElementById("btn-new-puzzle");
 const instructionsModal = document.getElementById("instructions-modal");
 const modalCancelBtn = document.getElementById("btn-modal-cancel");
 const modalConfirmBtn = document.getElementById("btn-modal-confirm");
 
 let nextEdgeId = 1;
-let dragFromId = null;
+let selectedNodeId = null;
 let movingNodeId = null;
 let instructionsVisible = false;
 
-// svg elements helpers
+// svg elements helper
 function svgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [key, val] of Object.entries(attrs)) {
@@ -49,15 +50,15 @@ function svgEl(tag, attrs = {}) {
   return el;
 }
 
-//  wordless mode toggle
+// separate instructions box toggle
 function setInstructionsVisible(visible) {
   instructionsVisible = visible;
-  document.body.classList.toggle("wordless", !visible);
+  instructionsBox.classList.toggle("hidden", !visible);
   instructionsBtn.textContent = visible ? "Ok, I'm Good!" : "Need Help?";
   instructionsBtn.classList.toggle("active", visible);
 }
 
-// status bar
+// status bar always visible when there is a message
 function setStatus(message, type = "") {
   statusBanner.textContent = message;
   statusBanner.className = type ? `status ${type}` : "status";
@@ -65,7 +66,14 @@ function setStatus(message, type = "") {
   board.classList.toggle("board-error", type === "error");
 }
 
-// counts how many line endpoints currently touch a dot 
+// hide status bar during normal play
+function clearStatus() {
+  statusBanner.textContent = "";
+  statusBanner.className = "status hidden";
+  board.classList.remove("board-win", "board-error");
+}
+
+// counts how many line endpoints currently touch a dot
 function getDegree(nodeId) {
   let count = 0;
   for (const edge of state.edges) {
@@ -75,7 +83,7 @@ function getDegree(nodeId) {
   return count;
 }
 
-//can we travel from the first dot to every other dot?
+// check if we can travel from the first dot to every other dot
 function isGraphConnected() {
   if (state.nodes.length <= 1) return true;
 
@@ -101,24 +109,23 @@ function isGraphConnected() {
   return visited.size === state.nodes.length;
 }
 
-// check if a valid solution mathematically exists under the active toggles
-function checkSolvability() {
-  const n = state.nodes.length;
-  const targets = state.nodes.map((node) => node.target);
+// evaluate solvability for any target array under active toggles
+function evaluateTargets(targets) {
+  const n = targets.length;
   const sum = targets.reduce((acc, k) => acc + k, 0);
   const maxK = Math.max(...targets);
 
   if (sum % 2 !== 0) {
     return {
       solvable: false,
-      reason: `Correct! Impossible: the sum of all dots (∑k = ${sum}) is odd, and each line adds 2 endpoints.`,
+      reason: `Correct! The sum of all dots (∑k = ${sum}) is odd, and each line adds 2 endpoints. Impossible.`,
     };
   }
 
   if (toggleNoLoops.checked && maxK > sum - maxK) {
     return {
       solvable: false,
-      reason: `Correct! Impossible without loops: dot ${maxK} needs more lines than all other dots combined (${sum - maxK}).`,
+      reason: `Correct! Dot ${maxK} needs more lines than all other dots combined (${sum - maxK}). Impossible without loops.`,
     };
   }
 
@@ -126,18 +133,23 @@ function checkSolvability() {
     if (targets.some((k) => k === 0)) {
       return {
         solvable: false,
-        reason: "Correct! Impossible to connect: a dot labeled 0 cannot join the network.",
+        reason: "Correct! Dot labeled 0 cannot join the network. Impossible.",
       };
     }
     if (sum < 2 * (n - 1)) {
       return {
         solvable: false,
-        reason: `Correct! Impossible to connect: ${n} dots need at least 2(N−1) = ${2 * (n - 1)} endpoints, but ∑k = ${sum}.`,
+        reason: `Correct! ${n} dots need at least 2(N−1) = ${2 * (n - 1)} endpoints, but ∑k = ${sum}. Impossible.`,
       };
     }
   }
 
   return { solvable: true, reason: "" };
+}
+
+// check if current board has a valid solution
+function checkSolvability() {
+  return evaluateTargets(state.nodes.map((node) => node.target));
 }
 
 // check win state after any board change
@@ -156,16 +168,14 @@ function updateStatus() {
     return;
   }
 
-  const hint = toggleNoLoops.checked
-    ? "Left-drag to connect dots. Click a line to erase. Right-click & drag a dot to move it. (Loops disabled)"
-    : "Left-drag to connect dots. Click a dot for a loop. Click a line to erase. Right-click & drag a dot to move it.";
-  setStatus(hint);
+  clearStatus();
 }
 
-// build any board from an array of target numbers, arranged in a circle
+// build any board from an array of target numbers arranged in a circle
 function initBoard(targets) {
   state.nodes = [];
   state.edges = [];
+  selectedNodeId = null;
 
   const count = targets.length;
   const cx = 400;
@@ -189,11 +199,37 @@ function initBoard(targets) {
 function initClassicBoard(n) {
   const count = Math.max(1, Math.min(10, n));
   const targets = Array.from({ length: count }, (_, i) => i + 1);
+  dotCountInput.value = count;
   presetSelect.value = "";
   initBoard(targets);
 }
 
-// convert mouse/touch position into 800x500 SVG coordinates
+// generate a random board thats mostly solvable under active rules
+function generateRandomPuzzle() {
+  const wantSolvable = Math.random() < 0.8;
+  const prevKey = state.nodes.map((n) => n.target).join(",");
+
+  for (let tries = 0; tries < 100; tries++) {
+    const count = Math.floor(Math.random() * 5) + 3; // 3 to 7 dots
+    const targets = Array.from(
+      { length: count },
+      () => Math.floor(Math.random() * 5) + 1 // values 1 to 5
+    );
+
+    if (targets.join(",") === prevKey) continue;
+    if (evaluateTargets(targets).solvable === wantSolvable) {
+      presetSelect.value = "";
+      initBoard(targets);
+      return;
+    }
+  }
+
+  // fallback if random loop misses
+  presetSelect.value = "";
+  initBoard([1, 2, 3, 4]);
+}
+
+// convert mouse or touch position into 800x500 svg coordinates
 function getSvgPoint(evt) {
   const rect = board.getBoundingClientRect();
   return {
@@ -202,12 +238,12 @@ function getSvgPoint(evt) {
   };
 }
 
-// find which dot is under (x, y), if any
+// find which dot is under x y if any
 function findNodeAt(x, y) {
-  return state.nodes.find((n) => Math.hypot(n.x - x, n.y - y) <= NODE_RADIUS + 6);
+  return state.nodes.find((n) => Math.hypot(n.x - x, n.y - y) <= NODE_RADIUS + 8);
 }
 
-// build an SVG path string for a normal edge or self-loop
+// build an svg path string for a normal edge or self loop
 function buildEdgePath(edge, indexInGroup, groupSize) {
   const a = state.nodes.find((n) => n.id === Math.min(edge.from, edge.to));
   const b = state.nodes.find((n) => n.id === Math.max(edge.from, edge.to));
@@ -239,7 +275,7 @@ function buildEdgePath(edge, indexInGroup, groupSize) {
   return `M ${a.x} ${a.y} Q ${mx + nx * curve} ${my + ny * curve} ${b.x} ${b.y}`;
 }
 
-// redraw the entire SVG from state
+// redraw the entire svg from state
 function render() {
   nodesLayer.innerHTML = "";
   edgesLayer.innerHTML = "";
@@ -273,6 +309,18 @@ function render() {
       class: `node ${statusClass}`,
       "data-id": node.id,
     });
+
+    // show selection halo if this dot is currently picked
+    if (node.id === selectedNodeId) {
+      g.appendChild(
+        svgEl("circle", {
+          class: "selection-ring",
+          cx: node.x,
+          cy: node.y,
+          r: NODE_RADIUS + 7,
+        })
+      );
+    }
 
     const circle = svgEl("circle", {
       cx: node.x,
@@ -330,26 +378,32 @@ toggleNoLoops.addEventListener("change", () => {
   if (toggleNoLoops.checked) {
     state.edges = state.edges.filter((e) => e.from !== e.to);
   }
+  selectedNodeId = null;
   render();
 });
 
 toggleConnected.addEventListener("change", () => render());
 
 impossibleBtn.addEventListener("click", () => {
+  selectedNodeId = null;
+  render();
   const result = checkSolvability();
   if (!result.solvable) {
     setStatus(result.reason, "win");
   } else {
-    setStatus("Not impossible! A valid solution exists under these rules—keep trying.", "error");
+    setStatus("Not impossible! A valid solution exists under these rules so keep trying!", "error");
   }
 });
 
 clearBtn.addEventListener("click", () => {
   state.edges = [];
+  selectedNodeId = null;
   render();
 });
 
-// instructions toggle & confirmation modal listeners
+newPuzzleBtn.addEventListener("click", generateRandomPuzzle);
+
+// instructions toggle and confirmation modal listeners
 instructionsBtn.addEventListener("click", () => {
   if (instructionsVisible) {
     setInstructionsVisible(false);
@@ -373,91 +427,78 @@ instructionsModal.addEventListener("click", (evt) => {
   }
 });
 
-// prevent browser right-click menu on the game board
+// prevent browser right click menu on the game board
 board.addEventListener("contextmenu", (evt) => evt.preventDefault());
 
-// board interaction listeners (Right-click to move dots, Left-click to draw/erase)
+// board interaction listeners tap to select and connect right click drag to move
 board.addEventListener("pointerdown", (evt) => {
   const pt = getSvgPoint(evt);
-  const startNode = findNodeAt(pt.x, pt.y);
+  const hitNode = findNodeAt(pt.x, pt.y);
 
-  // right-click on a dot -> move mode
+  // right click on a dot enters move mode
   if (evt.button === 2) {
-    if (startNode) {
-      movingNodeId = startNode.id;
+    if (hitNode) {
+      movingNodeId = hitNode.id;
       board.style.cursor = "grabbing";
     }
     return;
   }
 
-  // only left-click draws or erases
+  // ignore non primary mouse buttons
   if (evt.button !== 0) return;
 
+  // tap a dot to select connect or loop
+  if (hitNode) {
+    if (selectedNodeId === null) {
+      selectedNodeId = hitNode.id;
+      render();
+      return;
+    }
+
+    const isLoop = selectedNodeId === hitNode.id;
+    if (isLoop && toggleNoLoops.checked) {
+      selectedNodeId = null;
+      render();
+      setStatus("Loops are disabled in No Loops mode!", "error");
+      return;
+    }
+
+    state.edges.push({ id: nextEdgeId++, from: selectedNodeId, to: hitNode.id });
+    selectedNodeId = null;
+    render();
+    return;
+  }
+
+  // tap an existing line to erase it
   const edgeEl = evt.target.closest(".edge-group");
   if (edgeEl) {
     const id = parseInt(edgeEl.dataset.edgeId, 10);
     state.edges = state.edges.filter((e) => e.id !== id);
+    selectedNodeId = null;
     render();
     return;
   }
 
-  if (startNode) {
-    dragFromId = startNode.id;
+  // tap empty space to clear current selection
+  if (selectedNodeId !== null) {
+    selectedNodeId = null;
+    render();
   }
 });
 
 board.addEventListener("pointermove", (evt) => {
+  if (movingNodeId === null) return;
   const pt = getSvgPoint(evt);
-
-  if (movingNodeId !== null) {
-    const node = state.nodes.find((n) => n.id === movingNodeId);
-    node.x = Math.max(40, Math.min(760, Math.round(pt.x)));
-    node.y = Math.max(40, Math.min(460, Math.round(pt.y)));
-    render();
-    return;
-  }
-
-  if (dragFromId === null) return;
-  const startNode = state.nodes.find((n) => n.id === dragFromId);
-
-  previewLayer.innerHTML = "";
-  previewLayer.appendChild(
-    svgEl("line", {
-      class: "preview-line",
-      x1: startNode.x,
-      y1: startNode.y,
-      x2: pt.x,
-      y2: pt.y,
-    })
-  );
+  const node = state.nodes.find((n) => n.id === movingNodeId);
+  node.x = Math.max(40, Math.min(760, Math.round(pt.x)));
+  node.y = Math.max(40, Math.min(460, Math.round(pt.y)));
+  render();
 });
 
-window.addEventListener("pointerup", (evt) => {
+window.addEventListener("pointerup", () => {
   if (movingNodeId !== null) {
     movingNodeId = null;
     board.style.cursor = "";
-    return;
-  }
-
-  if (dragFromId === null) return;
-  const pt = getSvgPoint(evt);
-  const endNode = findNodeAt(pt.x, pt.y);
-
-  let blockedLoop = false;
-  if (endNode) {
-    if (dragFromId === endNode.id && toggleNoLoops.checked) {
-      blockedLoop = true;
-    } else {
-      state.edges.push({ id: nextEdgeId++, from: dragFromId, to: endNode.id });
-    }
-  }
-
-  dragFromId = null;
-  previewLayer.innerHTML = "";
-  render();
-
-  if (blockedLoop) {
-    setStatus("Self-loops are disabled in No Loops mode!", "error");
   }
 });
 
