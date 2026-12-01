@@ -40,6 +40,7 @@ let nextEdgeId = 1;
 let selectedNodeId = null;
 let movingNodeId = null;
 let instructionsVisible = false;
+let hasCelebrated = false;
 
 // svg elements helper
 function svgEl(tag, attrs = {}) {
@@ -48,6 +49,17 @@ function svgEl(tag, attrs = {}) {
     el.setAttribute(key, val);
   }
   return el;
+}
+
+// fire confetti burst once per solve
+function launchConfetti() {
+  if (hasCelebrated || typeof confetti !== "function") return;
+  hasCelebrated = true;
+  confetti({
+    particleCount: 90,
+    spread: 70,
+    origin: { y: 0.65 },
+  });
 }
 
 // separate instructions box toggle
@@ -164,6 +176,7 @@ function updateStatus() {
       );
     } else {
       setStatus("Solved! Every dot matches its label.", "win");
+      launchConfetti();
     }
     return;
   }
@@ -176,6 +189,7 @@ function initBoard(targets) {
   state.nodes = [];
   state.edges = [];
   selectedNodeId = null;
+  hasCelebrated = false;
 
   const count = targets.length;
   const cx = 400;
@@ -379,17 +393,24 @@ toggleNoLoops.addEventListener("change", () => {
     state.edges = state.edges.filter((e) => e.from !== e.to);
   }
   selectedNodeId = null;
+  hasCelebrated = false;
   render();
 });
 
-toggleConnected.addEventListener("change", () => render());
+toggleConnected.addEventListener("change", () => {
+  hasCelebrated = false;
+  render();
+});
 
 impossibleBtn.addEventListener("click", () => {
-  selectedNodeId = null;
-  render();
+  if (selectedNodeId !== null) {
+    selectedNodeId = null;
+    render();
+  }
   const result = checkSolvability();
   if (!result.solvable) {
     setStatus(result.reason, "win");
+    launchConfetti();
   } else {
     setStatus("Not impossible! A valid solution exists under these rules so keep trying!", "error");
   }
@@ -398,6 +419,7 @@ impossibleBtn.addEventListener("click", () => {
 clearBtn.addEventListener("click", () => {
   state.edges = [];
   selectedNodeId = null;
+  hasCelebrated = false;
   render();
 });
 
@@ -465,6 +487,7 @@ board.addEventListener("pointerdown", (evt) => {
 
     state.edges.push({ id: nextEdgeId++, from: selectedNodeId, to: hitNode.id });
     selectedNodeId = null;
+    hasCelebrated = false;
     render();
     return;
   }
@@ -475,6 +498,7 @@ board.addEventListener("pointerdown", (evt) => {
     const id = parseInt(edgeEl.dataset.edgeId, 10);
     state.edges = state.edges.filter((e) => e.id !== id);
     selectedNodeId = null;
+    hasCelebrated = false;
     render();
     return;
   }
